@@ -68,7 +68,24 @@ described in `supplements.yaml`. Speech recognition and speech synthesis both ru
 
 ## Usage
 
-### As a robot app
+### Which setup should I choose?
+
+There are two ways to play. The story, the voices and the rules are the same; what changes is which computer does
+the work.
+
+| | App on Reachy | From a PC |
+|---|---|---|
+| **Runs on** | Reachy's own computer | Your PC, which controls Reachy over Wi-Fi |
+| **Pros** | No PC needed during the game<br>Installs from the dashboard, no command line<br>Web page to follow the story, type a request or skip | Faster reactions<br>Recognizes invented names better (larger speech model)<br>Can be tried without a robot |
+| **Cons** | Slower to understand what you say<br>Long pauses between sentences until the voices are prepared<br>Recognizes invented names less well | The PC must stay on, on the same network as Reachy<br>Requires Python and a few commands<br>No web page: you type and skip in the terminal |
+| **Best for** | Playing without a computer at the table | The smoothest game, or trying the project out |
+
+**Recommended:** if you have a PC, use it once to prepare the voices and send them to the app with `send-voices`.
+You then play without the PC, and without the long pauses between sentences.
+
+Use one setup at a time: stop the app on Reachy before playing from the PC.
+
+### App on Reachy
 
 Install it from the Reachy Mini dashboard and start it. Then open its settings page
 (`http://reachy-mini.local:8042`) and click "Télécharger depuis le site de Bôken" to download the book. You can also
@@ -87,7 +104,7 @@ reachy-conteur send-voices
 
 ### From a PC
 
-Requires Python 3.11 or later.
+Stop the app on Reachy first if it is running. Requires Python 3.11 or later.
 
 ```bash
 git clone https://github.com/JulienHeiduk/reachy-conteur.git
