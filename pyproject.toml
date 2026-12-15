@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "reachy_conteur"
 version = "0.1.0"
-description = "Reachy Mini devient le conteur d'un livre d'aventure : il lit le PDF, joue les dialogues à plusieurs voix et réagit aux demandes des joueurs."
+description = "Reachy Mini narrates your Bôken board game: it reads the adventure book aloud, plays every character and reacts to what players say."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
