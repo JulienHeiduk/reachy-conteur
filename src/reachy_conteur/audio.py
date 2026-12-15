@@ -264,11 +264,16 @@ class RobotMicrophone(Microphone):
         if not self._started:
             self.mini.media.start_recording()
             self._started = True
+            return
+        # Le micro reste ouvert : on jette ce qu'il a capté pendant que Reachy parlait.
+        for _ in range(400):
+            s = self.mini.media.get_audio_sample()
+            if s is None or len(s) == 0:
+                break
 
     def stop(self) -> None:
-        if self._started:
-            self.mini.media.stop_recording()
-            self._started = False
+        """Ne rien arrêter : sur le robot, micro et haut-parleur partagent le même pipeline, et
+        `stop_recording()` rendrait Reachy muet pour toutes les phrases suivantes."""
 
     def read(self) -> np.ndarray | None:
         s = self.mini.media.get_audio_sample()

@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import logging
 import sys
+import threading
+import time
 
 import numpy as np
 
@@ -18,19 +20,65 @@ def vocabulary(book) -> list[str]:
         [c.title for c in book.chapters if c.kind == "location"] + list(book.speakers)[:12]
 
 
+FRAMES_PER_S = 100
+_window = threading.local()
+
+
+def _short_windows() -> None:
+    """Whisper complète toujours l'audio à 30 s, même pour une phrase de 2 s. On limite la fenêtre
+    à la durée utile : plus de 3 fois plus rapide, sans perte de précision mesurée."""
+    import faster_whisper.transcribe as fw
+
+    original = fw.pad_or_trim
+    if getattr(original, "reachy_conteur", False):
+        return
+
+    def pad_or_trim(array, *args, **kwargs):
+        frames = getattr(_window, "frames", None)
+        return original(array, frames) if frames and not args and not kwargs else original(array, *args, **kwargs)
+
+    pad_or_trim.reachy_conteur = True
+    fw.pad_or_trim = pad_or_trim
+
+
 class Transcriber:
-    def __init__(self, model: str = "small", device: str = "cpu", vocabulary: list[str] | None = None) -> None:
+    SLOW_S = 2.5  # au-delà, pour analyser 8 s de son, on passe au modèle de secours
+
+    def __init__(self, model: str = "small", device: str = "cpu", vocabulary: list[str] | None = None,
+                 fallback: str | None = None) -> None:
         from faster_whisper import WhisperModel
 
         compute = "float16" if device == "cuda" else "int8"
         self.model = WhisperModel(model, device=device, compute_type=compute)
+        _short_windows()
+        self.min_window = 12.0 if model in {"tiny", "base"} else 16.0  # mesuré avec check_listening.py
+        if fallback:
+            spent = self._speed()
+            print(f"⏱️  Écoute « {model} » : {spent:.1f} s")
+            if spent > self.SLOW_S:
+                self.model = WhisperModel(fallback, device=device, compute_type=compute)
+                print(f"⏱️  Écoute « {fallback} » : {self._speed():.1f} s")
         # Le vocabulaire du livre (lieux, personnages) aide Whisper à bien orthographier.
         self.prompt = ("Partie de jeu de rôle avec Reachy. " + ", ".join(vocabulary or []))[:800]
 
+    def _speed(self) -> float:
+        features = np.zeros((self.model.model.n_mels, 8 * FRAMES_PER_S), dtype=np.float32)
+        self.model.encode(features)  # premier passage : mise en route
+        t0 = time.monotonic()
+        self.model.encode(features)
+        return time.monotonic() - t0
+
     def __call__(self, audio: np.ndarray) -> str:
-        segments, _ = self.model.transcribe(audio, language="fr", vad_filter=True, beam_size=3,
-                                            initial_prompt=self.prompt, condition_on_previous_text=False)
-        return " ".join(s.text.strip() for s in segments).strip()
+        seconds = len(audio) / 16000 + 1.0
+        _window.frames = int(min(max(seconds, self.min_window), 30.0) * FRAMES_PER_S)
+        try:
+            # température fixe et longueur bornée : un bruit de table ne bloque pas Reachy
+            segments, _ = self.model.transcribe(audio, language="fr", vad_filter=True, beam_size=3, temperature=0.0,
+                                                max_new_tokens=60, without_timestamps=True,
+                                                initial_prompt=self.prompt, condition_on_previous_text=False)
+            return " ".join(s.text.strip() for s in segments).strip()
+        finally:
+            _window.frames = None
 
 
 class Listener:

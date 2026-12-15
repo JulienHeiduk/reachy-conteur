@@ -76,6 +76,15 @@ use this page to follow the text, type a request or skip a reading. Anyone on th
 
 On first launch, the app downloads the voices and the speech recognition model (about 350 MB).
 
+**Prepare the voices before you play.** The robot's computer is slow at creating speech, so it prepares every sentence
+in advance while nobody is talking. That takes a long time; the page shows the progress. If you have a PC, it is much
+faster to prepare them there and send them to Reachy, with the app running (see the PC installation below):
+
+```bash
+reachy-conteur parse
+reachy-conteur send-voices
+```
+
 ### From a PC
 
 Requires Python 3.11 or later.

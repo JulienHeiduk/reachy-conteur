@@ -30,6 +30,9 @@ async function poll() {
     $("setup").hidden = s.book && !changing;
     $("game").hidden = !s.book || changing;
     $("place").textContent = s.place || "Où commence l'aventure ?";
+    const v = s.voices;
+    $("voices").hidden = !v.missing;
+    $("voices").textContent = `Voix prêtes : ${v.total - v.missing} sur ${v.total}. Reachy prépare les autres quand la table est calme.`;
     $("answer").hidden = !s.question;
     for (const l of s.lines) { addLine(l); last = l.id; }
   } catch { $("phase").textContent = "Connexion à Reachy…"; }

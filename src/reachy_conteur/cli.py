@@ -142,19 +142,52 @@ def cmd_say(args, cfg) -> None:
     body.close()
 
 
-def cmd_prerender(args, cfg) -> None:
-    from .director import stage
+def cmd_send_voices(args, cfg) -> None:
+    """Prépare les voix sur ce PC et les envoie à l'application installée sur le robot."""
+    import requests
 
-    book = _load_book(cfg)
+    from .rehearsal import all_lines
+    from .robot import _ipv4
+    from .tts import TTS
+
+    host, _, port = (args.host or cfg["robot"].get("host", "reachy-mini.local")).partition(":")
+    base = f"http://{_ipv4(host)}:{port or 8042}/api/voices"
+    cfg["rules"]["heroes"] = "robot"  # le robot dira lui-même ce dont il a besoin
+    tts = TTS(cfg)
+    jobs = all_lines(_load_book(cfg), cfg, tts)
+
+    def call(method: str, url: str, **kw):
+        for left in (2, 1, 0):
+            try:
+                r = requests.request(method, url, timeout=30, **kw)
+                break
+            except requests.RequestException as exc:
+                if not left:
+                    raise SystemExit(f"Reachy ne répond pas ({exc}). L'application est-elle lancée ?") from exc
+        if not r.ok:
+            raise SystemExit(f"Reachy a répondu {r.status_code} : {r.text[:200]}. "
+                             "Vérifiez que l'application est à jour et que le livre est chargé.")
+        return r.json()
+
+    wanted = call("GET", base)["missing"]
+    todo = [n for n in wanted if n in jobs]
+    print(f"📤 {len(todo)} phrases à envoyer…")
+    for i, name in enumerate(todo, 1):
+        tts.synth(*jobs[name])
+        if (tts.cache_dir / name).exists():
+            call("POST", f"{base}/{name}", data=(tts.cache_dir / name).read_bytes())
+        if i % 50 == 0 or i == len(todo):
+            print(f"   {i}/{len(todo)}")
+    left = len(call("GET", base)["missing"])
+    print("✅ Reachy a toutes ses voix." if not left else f"⚠️  {left} phrases restent à préparer par le robot.")
+
+
+def cmd_prerender(args, cfg) -> None:
+    from .rehearsal import all_lines
     from .tts import TTS
 
     tts = TTS(cfg)
-    rules = cfg.get("rules", {})
-    jobs = []
-    for ch in book.chapters:
-        for s in ch.sections:
-            for cue in stage(s.lines, rules.get("read_rules", True), False):
-                jobs.append(tts.prefetch(cue.text, tts.voice_for(cue.role), cue.style))
+    jobs = [tts.prefetch(*job) for job in all_lines(_load_book(cfg), cfg, tts).values()]
     print(f"⏳ Pré-synthèse de {len(jobs)} répliques ({cfg['tts']['backend']})…")
     errors = 0
     for i, j in enumerate(jobs, 1):
@@ -237,6 +270,10 @@ def main(argv: list[str] | None = None) -> None:
     p.set_defaults(func=cmd_say, text=False)
 
     sub.add_parser("prerender", help="pré-synthétiser toutes les répliques (cache)").set_defaults(func=cmd_prerender)
+
+    p = sub.add_parser("send-voices", help="préparer les voix sur ce PC et les envoyer à l'app du robot")
+    p.add_argument("--host", help="adresse du robot (défaut : celle de config.yaml)")
+    p.set_defaults(func=cmd_send_voices)
 
     p = sub.add_parser("moves", help="démonstration des regards, humeurs et gestes")
     p.add_argument("only", nargs="*")

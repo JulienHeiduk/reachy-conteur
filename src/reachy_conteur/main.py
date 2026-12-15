@@ -9,8 +9,10 @@ from __future__ import annotations
 import logging
 import os
 import queue
+import re
 import tempfile
 import threading
+import time
 from collections import deque
 from pathlib import Path
 
@@ -26,6 +28,8 @@ from .state import GameState
 log = logging.getLogger("reachy_mini.app.conteur")
 
 MAX_PDF = 200 * 1024 * 1024
+MAX_WAV = 20 * 1024 * 1024
+VOICE_FILE = re.compile(r"piper-[0-9a-f]{20}\.wav")
 
 
 def data_dir() -> Path:
@@ -56,6 +60,7 @@ class AppListener:
         self.typed: queue.Queue[str] = queue.Queue()
         self.last_was_typed = False
         self.reset = threading.Event()  # nouvelle partie / nouveau livre
+        self.idle = threading.Event()  # vrai seulement pendant que Reachy attend qu'on parle
 
     def _interrupted(self) -> bool:
         return self.stop_event.is_set() or self.reset.is_set() or not self.typed.empty()
@@ -64,8 +69,12 @@ class AppListener:
         self.last_was_typed = False
         audio = None
         if not self._interrupted():
-            audio = self.mic.record_utterance(self.lcfg.get("silence_seconds", 0.8), self.lcfg.get("max_seconds", 10),
-                                              should_stop=self._interrupted)
+            self.idle.set()
+            try:
+                audio = self.mic.record_utterance(self.lcfg.get("silence_seconds", 0.8),
+                                                  self.lcfg.get("max_seconds", 10), should_stop=self._interrupted)
+            finally:
+                self.idle.clear()
         try:
             text = self.typed.get_nowait()
             self.last_was_typed = True
@@ -74,7 +83,10 @@ class AppListener:
             pass
         if audio is None or len(audio) < 16000 * 0.3:
             return None
-        return self.stt(audio) or None
+        t0 = time.monotonic()
+        text = self.stt(audio)
+        print(f"🎙️  {len(audio) / 16000:.1f} s écoutées, comprises en {time.monotonic() - t0:.1f} s : « {text} »")
+        return text or None
 
 
 class _AnyEvent:
@@ -101,6 +113,8 @@ class ReachyConteur(ReachyMiniApp):
         self.listener: AppListener | None = None
         self.book_ready = threading.Event()
         self.new_game = threading.Event()
+        self.tts = None
+        self.jobs: dict[str, tuple] = {}  # tout ce que Reachy peut dire, par nom de fichier
         if (self.home / "livre.json").exists():
             self.book_ready.set()
         if self.settings_app is not None:
@@ -119,8 +133,14 @@ class ReachyConteur(ReachyMiniApp):
             "book": self.book_ready.is_set(),
             "place": ch.title if ch else None,
             "question": t.state.pending.question if t and t.state.pending else None,
+            "voices": {"total": len(self.jobs), "missing": len(self._missing())},
             "lines": [x for x in list(self.history) if x["id"] > after],
         }
+
+    def _missing(self) -> list[str]:
+        from .rehearsal import missing
+
+        return missing(self.jobs, self.tts) if self.tts else []
 
     def load_book(self, pdf: bytes) -> int:
         """Analyse un PDF et remplace le livre courant. Retourne le nombre de chapitres."""
@@ -175,6 +195,27 @@ class ReachyConteur(ReachyMiniApp):
                 log.exception("Téléchargement du livre")
                 raise HTTPException(502, str(exc)) from exc
 
+        @app.get("/api/voices")
+        def voices() -> dict:
+            if not self.jobs:
+                raise HTTPException(409, "Reachy prépare encore le livre. Réessayez dans un instant.")
+            return {"total": len(self.jobs), "missing": self._missing()}
+
+        @app.post("/api/voices/{name}")
+        async def receive_voice(name: str, request: Request) -> dict:
+            """Reçoit une phrase préparée sur un PC (`reachy-conteur send-voices`)."""
+            if not VOICE_FILE.fullmatch(name) or name not in self.jobs:
+                raise HTTPException(404, "Phrase inconnue.")
+            if int(request.headers.get("content-length") or MAX_WAV + 1) > MAX_WAV:
+                raise HTTPException(413, "Fichier trop volumineux.")
+            data = await request.body()
+            if data[:4] != b"RIFF" or data[8:12] != b"WAVE":
+                raise HTTPException(400, "Ce fichier n'est pas un WAV.")
+            tmp = self.tts.cache_dir / f"{name}.recu"
+            tmp.write_bytes(data)
+            tmp.replace(self.tts.cache_dir / name)
+            return {"ok": True}
+
         @app.post("/api/say")
         def say(text: str = Body(embed=True, max_length=300)) -> dict:
             if self.listener is None:
@@ -197,6 +238,7 @@ class ReachyConteur(ReachyMiniApp):
     def run(self, reachy_mini: ReachyMini, stop_event: threading.Event) -> None:
         from .audio import RobotMicrophone, RobotSpeaker
         from .game import Storyteller
+        from .rehearsal import Warmup, all_lines
         from .robot import ReachyBody
         from .stt import Transcriber, vocabulary
         from .tts import TTS
@@ -214,10 +256,12 @@ class ReachyConteur(ReachyMiniApp):
                 if stt is None:
                     self.phase = "préparation des voix et de l'écoute"
                     speaker = RobotSpeaker(reachy_mini, float(cfg["audio"].get("volume", 1.0)))
-                    tts = TTS(cfg)
+                    self.tts = tts = TTS(cfg)
                 book = Book.from_json(cfg["book"]["json"])
                 if stt is None:
-                    stt = Transcriber(cfg["listen"]["stt_model"], cfg["listen"]["stt_device"], vocabulary(book))
+                    own = (self.home / "config.yaml").exists()  # modèle choisi par l'utilisateur : on le garde
+                    stt = Transcriber(cfg["listen"]["stt_model"], cfg["listen"]["stt_device"], vocabulary(book),
+                                      fallback=None if own else "tiny")
                 save = Path(cfg["book"]["save"])
                 state = GameState() if self.new_game.is_set() else GameState.load(save)
                 self.new_game.clear()
@@ -226,8 +270,11 @@ class ReachyConteur(ReachyMiniApp):
                                           mini=reachy_mini)
                 self.teller.on_line = self.note
                 threading.Thread(target=self._skip_on_stop, args=(stop_event, self.teller), daemon=True).start()
+                self.jobs = all_lines(book, cfg, tts, first=state.current)
+                over = _AnyEvent(stop_event, self.listener.reset)
+                Warmup(self.jobs, tts, self.listener.idle, over).start()
                 self.phase = "en jeu"
-                self.teller.run(_AnyEvent(stop_event, self.listener.reset))
+                self.teller.run(over)
                 if not self.listener.reset.is_set():
                     break  # « au revoir »
         finally:
