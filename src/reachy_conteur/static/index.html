@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reachy Conteur</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <h1>Reachy Conteur</h1>
+  <p id="phase" role="status">Connexion…</p>
+</header>
+<main>
+  <section id="setup" hidden>
+    <h2>Chargez votre livre d'aventure</h2>
+    <p>Choisissez le PDF que vous possédez. Il est lu sur cette machine et n'est envoyé nulle part ailleurs.</p>
+    <label class="file">Choisir le PDF<input type="file" id="pdf" accept="application/pdf"></label>
+    <p id="pdfmsg" role="alert"></p>
+  </section>
+  <section id="game" hidden>
+    <p id="place"></p>
+    <ol id="log" aria-live="polite"></ol>
+    <div id="answer" hidden><button data-say="oui">Oui</button><button data-say="non">Non</button></div>
+    <form id="ask">
+      <label for="text">Dites-le à voix haute, ou tapez-le</label>
+      <div class="row"><input id="text" maxlength="300" autocomplete="off" placeholder="On arrive au lac Maho"><button>Envoyer</button></div>
+    </form>
+    <div class="row tools">
+      <button id="skip">Passer la lecture</button>
+      <button data-say="annule">Annuler</button>
+      <button data-say="qu'est-ce qu'on peut faire ?">Que faire ici ?</button>
+      <button id="new">Nouvelle partie</button>
+      <button id="change">Changer de livre</button>
+    </div>
+  </section>
+</main>
+<script src="/static/main.js"></script>
+</body>
+</html>

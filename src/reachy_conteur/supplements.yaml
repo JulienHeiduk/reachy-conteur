@@ -1,0 +1,13 @@
+# Informations présentes uniquement sous forme d'images dans le livre (icônes, tableau des gains).
+# Décrites avec nos propres mots, elles sont ajoutées aux paragraphes au moment du `parse`.
+evenement-3:            # concours de pêche : les appâts sont des icônes
+  prefix:
+    "aucun bonus": "Ver de terre"
+    "bonus 2 contre": "Champi"
+    "bonus 4 contre": "Viande"
+    "lancez 1d6 supplementaire contre tous": "Graine"
+    "uniquement contre les gros": "Pierre verte"
+chateau-de-leonie/casino-royal:   # tableau des gains, page 38
+  append:
+    - {kind: rule, text: "Voici les gains, avec l'étoile bleue sur le dé de combat. Double 1 : 5G. Double 2 : 10G. Double 3 : 15G. Double 4 : 20G. Double 5 : 30G. Double étoile dorée : jackpot !"}
+    - {kind: goto, event: 9, text: "Si vous avez obtenu le jackpot 777, allez à l'« ÉVÉNEMENT 9 »."}

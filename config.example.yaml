@@ -1,0 +1,101 @@
+# Configuration de Reachy Conteur
+# Copiez ce fichier en `config.yaml` et adaptez-le. Toutes les clés sont optionnelles.
+
+book:
+  json: data/livre.json          # produit par `reachy-conteur parse <votre-pdf>`
+  save: data/partie.json         # état de la partie (lieux visités, événements débloqués…)
+
+rules:
+  strict: true                   # respecter les règles de lecture du livre (cinématique unique, événements sur invitation…)
+  read_rules: true               # lire à voix haute les instructions de jeu (dégâts, XP, étapes de mini-jeux)
+  list_actions_on_arrival: true  # annoncer les paragraphes disponibles en arrivant dans un lieu
+  heroes: robot                  # "robot" : Reachy joue Bast et Edel ; "players" : chaque joueur lit les répliques de son héros
+
+robot:
+  enabled: true
+  host: reachy-mini.local        # ou l'IP du robot (ex. 192.168.1.30)
+  connection_mode: auto          # auto | network | localhost_only
+  wobble_when_speaking: true     # la tête bouge au rythme de la voix (fonction du SDK)
+  wake_up: true                  # petite animation de réveil au lancement, mise en veille à la fin
+
+# Orientation de la tête (degrés). yaw > 0 = vers la gauche du robot, pitch > 0 = vers le bas.
+table:
+  narrateur: {yaw: 0,   pitch: 10}   # regarde le plateau
+  meneur:    {yaw: 0,   pitch: -2}   # regarde les joueurs pour les annonces
+  bast:      {yaw: 35,  pitch: 0}    # place du joueur qui incarne Bast
+  edel:      {yaw: -35, pitch: 0}    # place du joueuse/joueur qui incarne Edel
+  pnj:       {yaw: 0,   pitch: -8}   # les personnages non joueurs « regardent » la table de face
+
+audio:
+  output: robot                  # robot (haut-parleur de Reachy) | local (haut-parleurs du PC) | none
+  input: local                   # local (micro du PC) | robot (micros de Reachy)
+  volume: 1.0
+
+listen:
+  react: keywords                # en mode auto : keywords (réagit dès qu'on annonce un lieu, un événement…) | wake_word (seulement après « Reachy »)
+  mode: keyboard                 # keyboard (taper) | ptt (Entrée puis parler) | auto (écoute continue + mot d'éveil)
+  wake_words: [reachy, richie, ritchie, rishi, ritchy, conteur]
+  stt_model: small               # faster-whisper : tiny | base | small | medium | large-v3-turbo
+  stt_device: cpu                # cpu | cuda (nécessite les bibliothèques CUDA 12)
+  silence_seconds: 0.8
+  max_seconds: 10
+
+tts:
+  backend: piper                 # piper (hors ligne) | edge (en ligne : le texte est envoyé à Microsoft) | openai (payant, voix « jouées ») | silent
+  cache_dir: data/cache/tts
+  piper_voices_dir: voices       # pour le backend piper
+  openai_model: gpt-4o-mini-tts
+
+llm:                             # optionnel : comprend les demandes libres + répond aux questions sans spoiler
+  enabled: false
+  base_url: http://localhost:11434/v1   # Ollama ; ou https://api.openai.com/v1
+  model: qwen3:8b
+  api_key_env: OPENAI_API_KEY    # nom de la variable d'environnement contenant la clé (si besoin)
+
+# Distribution des voix. `voice` dépend du backend :
+#   edge   -> nom de voix Microsoft (ex. fr-FR-HenriNeural), rate "+10%", pitch "-5Hz"
+#   piper  -> nom de modèle (ex. fr_FR-siwis-medium), speaker (int), speed (1.0), semitones (décalage de hauteur)
+#   openai -> nom de voix (alloy, ash, ballad, coral, echo, fable, onyx, nova, sage, shimmer, verse) + style
+# `look` : bast | edel | pnj | narrateur | meneur ; `mood` : calm | energetic | villain | comic | mysterious | royal | sad
+characters:
+  NARRATEUR:  {edge: {voice: fr-FR-HenriNeural, rate: "-6%"}, piper: {voice: fr_FR-tom-medium}, openai: {voice: onyx, style: "Conteur chaleureux, posé, ménage le suspense."}, look: narrateur, mood: calm}
+  MENEUR:     {edge: {voice: fr-FR-EloiseNeural}, piper: {voice: fr_FR-siwis-medium}, openai: {voice: nova, style: "Maître du jeu enjoué et clair."}, look: meneur, mood: energetic}
+  BAST:       {edge: {voice: fr-FR-RemyMultilingualNeural, rate: "+8%", pitch: "+3Hz"}, piper: {voice: fr_FR-upmc-medium, speaker: 1, speed: 1.1}, openai: {voice: ash, style: "Jeune héros impulsif, gouailleur, plein d'énergie."}, look: bast, mood: energetic, gender: m}
+  EDEL:       {edge: {voice: fr-FR-VivienneMultilingualNeural, rate: "+2%"}, piper: {voice: fr_FR-upmc-medium, speaker: 0}, openai: {voice: coral, style: "Jeune mage réfléchie, sœur protectrice, un brin piquante."}, look: edel, mood: calm, gender: f}
+  TSAPA:      {edge: {voice: fr-BE-GerardNeural, rate: "+6%", pitch: "+4Hz"}, piper: {voice: fr_FR-upmc-medium, speaker: 1, semitones: 2, speed: 1.1}, openai: {voice: fable, style: "Pêcheur théâtral et grandiloquent."}, mood: comic, gender: m}
+  ARBRE YOYO: {edge: {voice: fr-CH-FabriceNeural, rate: "+12%", pitch: "+18Hz"}, piper: {voice: fr_FR-tom-medium, semitones: 4, speed: 1.15}, openai: {voice: verse, style: "Arbre millénaire nerveux et ridicule, se vexe vite."}, mood: comic, gender: m}
+  GONOS:      {edge: {voice: fr-FR-HenriNeural, rate: "-14%", pitch: "-22Hz"}, piper: {semitones: -4, speed: 0.85}, openai: {voice: onyx, style: "Nécromancien sinistre, voix rauque et mielleuse."}, mood: villain, gender: m}
+  INARISIS:   {edge: {voice: fr-CA-ThierryNeural, rate: "-8%", pitch: "-12Hz"}, piper: {semitones: -3}, openai: {voice: echo, style: "Démon froid et méprisant."}, mood: villain, gender: m}
+  MUOH:       {edge: {voice: fr-FR-RemyMultilingualNeural, rate: "-20%", pitch: "-28Hz"}, piper: {semitones: -5, speed: 0.8}, openai: {voice: onyx, style: "Mage noir, calme absolu, glaçant."}, mood: villain, gender: m}
+  "?":        {edge: {voice: fr-FR-HenriNeural, rate: "-25%", pitch: "-30Hz"}, piper: {semitones: -6, speed: 0.75}, openai: {voice: onyx, style: "Murmure inquiétant venu des pierres."}, mood: mysterious}
+  REINE LÉONIE: {edge: {voice: fr-FR-DeniseNeural, rate: "-4%"}, piper: {voice: fr_FR-siwis-medium, semitones: -2, speed: 0.9}, openai: {voice: sage, style: "Reine solennelle et bienveillante."}, mood: royal, gender: f}
+  PADLIJANE:  {edge: {voice: fr-CH-ArianeNeural}, mood: calm, gender: f}
+  ALARIC:     {edge: {voice: fr-CA-JeanNeural, rate: "-10%"}, mood: calm, gender: m}
+  EMI:        {edge: {voice: fr-BE-CharlineNeural, rate: "-4%"}, mood: mysterious, gender: f}
+  AMON:       {edge: {voice: fr-FR-EloiseNeural, pitch: "+10Hz"}, gender: f}
+  ALICE:      {gender: f, mood: sad}
+  HÔTESSE:    {gender: f, mood: comic}
+  MÈRE:       {gender: f, mood: sad}
+  SHARA:      {gender: f, mood: mysterious}
+  BABOU:      {gender: m}
+  FURO:       {gender: m, mood: sad}
+  DORAN:      {gender: m}
+  PÈRE:       {gender: m, mood: sad}
+  ESPRIT:     {gender: m, mood: mysterious}
+  GOLUDO:     {gender: m}
+  KENKA:      {gender: m, mood: villain}
+  COMBATTANT: {gender: m}
+  SYLV7777:   {gender: m, mood: comic}
+  CREATURE:   {mood: mysterious}
+
+# Voix piochées pour les personnages sans voix dédiée (choix stable selon le nom).
+voice_pool:
+  edge:
+    m: [fr-FR-HenriNeural, fr-BE-GerardNeural, fr-CA-AntoineNeural, fr-CH-FabriceNeural, fr-CA-JeanNeural]
+    f: [fr-FR-DeniseNeural, fr-CA-SylvieNeural, fr-BE-CharlineNeural, fr-CH-ArianeNeural]
+  piper:
+    m: [{voice: fr_FR-tom-medium}, {voice: fr_FR-upmc-medium, speaker: 1}]
+    f: [{voice: fr_FR-siwis-medium}, {voice: fr_FR-upmc-medium, speaker: 0}]
+  openai:
+    m: [ash, echo, onyx, verse]
+    f: [coral, nova, sage, shimmer]

@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "reachy_conteur"
+version = "0.1.0"
+description = "Reachy Mini devient le conteur d'un livre d'aventure : il lit le PDF, joue les dialogues à plusieurs voix et réagit aux demandes des joueurs."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [{ name = "Julien" }]
+keywords = ["reachy-mini-app", "reachy-mini", "robot", "storytelling", "tts", "jeu-de-plateau", "jdr"]
+dependencies = [
+    "numpy>=1.24",
+    "pymupdf>=1.24",
+    "rapidfuzz>=3.0",
+    "pyyaml>=6.0",
+    "scipy>=1.10",
+    "reachy-mini>=1.13",
+    "piper-tts>=1.3",
+    "faster-whisper>=1.0",
+    "huggingface-hub",
+]
+
+[project.optional-dependencies]
+pc = ["sounddevice>=0.4"]        # jouer sans robot : son et micro de l'ordinateur
+edge = ["edge-tts>=7.0", "miniaudio>=1.59"]
+openai = ["openai>=1.60"]
+dev = ["pytest>=8", "httpx"]
+
+[project.entry-points."reachy_mini_apps"]
+reachy_conteur = "reachy_conteur.main:ReachyConteur"
+
+[project.scripts]
+reachy-conteur = "reachy_conteur.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+reachy_conteur = ["*.yaml", "static/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 130
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B"]

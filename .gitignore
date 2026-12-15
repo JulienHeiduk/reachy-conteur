@@ -1,0 +1,16 @@
+# Contenu du livre et dérivés : ne jamais versionner
+*.pdf
+data/
+voices/
+config.yaml
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
