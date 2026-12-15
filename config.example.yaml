@@ -13,7 +13,7 @@ rules:
 
 robot:
   enabled: true
-  host: reachy-mini.local        # ou l'IP du robot (ex. 192.168.1.30)
+  host: reachy-mini.local        # ou l'IP du robot (ex. 192.168.1.50)
   connection_mode: auto          # auto | network | localhost_only
   wobble_when_speaking: true     # la tête bouge au rythme de la voix (fonction du SDK)
   wake_up: true                  # petite animation de réveil au lancement, mise en veille à la fin
