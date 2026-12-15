@@ -40,3 +40,19 @@ def test_say_before_and_after_ready(app):
     assert app.listener.next() is None
     assert web.post("/api/say", json={"text": "on arrive au lac"}).status_code == 200
     assert app.listener.next() == "on arrive au lac" and app.listener.last_was_typed
+
+
+def test_official_download(app, book, monkeypatch):
+    from reachy_conteur import fetch
+
+    web = TestClient(app.settings_app, base_url="http://localhost:8042")
+    monkeypatch.setattr(parser, "parse_pdf", lambda path: book)
+    monkeypatch.setattr(fetch, "download_book", lambda: b"%PDF-1.7")
+    assert web.post("/api/book/official").json() == {"chapters": 4}
+
+    def offline():
+        raise RuntimeError("téléchargement impossible")
+
+    monkeypatch.setattr(fetch, "download_book", offline)
+    r = web.post("/api/book/official")
+    assert r.status_code == 502 and "impossible" in r.json()["detail"]

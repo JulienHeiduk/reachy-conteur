@@ -14,8 +14,10 @@
 <main>
   <section id="setup" hidden>
     <h2>Chargez votre livre d'aventure</h2>
-    <p>Choisissez le PDF que vous possédez. Il est lu sur cette machine et n'est envoyé nulle part ailleurs.</p>
-    <label class="file">Choisir le PDF<input type="file" id="pdf" accept="application/pdf"></label>
+    <p>Reachy peut le télécharger sur le <a href="https://boken-jrpg.com/guilde" target="_blank" rel="noopener">site officiel de Bôken</a>,
+       ou lire un PDF que vous avez déjà. Le livre reste sur cette machine.</p>
+    <button id="official" class="primary">Télécharger depuis le site de Bôken</button>
+    <label class="file">Choisir un PDF<input type="file" id="pdf" accept="application/pdf"></label>
     <p id="pdfmsg" role="alert"></p>
   </section>
   <section id="game" hidden>

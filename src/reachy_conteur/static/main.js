@@ -36,14 +36,21 @@ async function poll() {
   setTimeout(poll, 700);
 }
 
+async function loadBook(path, message, options) {
+  $("pdfmsg").textContent = message;
+  $("official").disabled = $("pdf").disabled = true;
+  try {
+    const r = await fetch(path, { method: "POST", ...options });
+    const res = await r.json();
+    $("pdfmsg").textContent = r.ok ? "" : res.detail;
+    if (r.ok) changing = false;
+  } catch { $("pdfmsg").textContent = "Reachy ne répond pas. Réessayez."; }
+  $("official").disabled = $("pdf").disabled = false;
+}
+$("official").onclick = () => loadBook("/api/book/official", "Téléchargement du livre (25 Mo)…");
 $("pdf").onchange = async (e) => {
   const file = e.target.files[0];
-  if (!file) return;
-  $("pdfmsg").textContent = "Lecture du livre…";
-  const r = await fetch("/api/book", { method: "POST", headers: { "Content-Type": "application/pdf" }, body: file });
-  const res = await r.json();
-  $("pdfmsg").textContent = r.ok ? "" : res.detail;
-  if (r.ok) changing = false;
+  if (file) await loadBook("/api/book", "Lecture du livre…", { headers: { "Content-Type": "application/pdf" }, body: file });
   e.target.value = "";
 };
 $("ask").onsubmit = (e) => {

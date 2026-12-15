@@ -15,7 +15,8 @@ h1{margin:0;font-size:1.6rem}
 .tools{margin-top:1rem}
 input{flex:1;min-width:12rem;font:inherit;padding:.6rem;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit}
 button,.file{font:inherit;padding:.6rem 1rem;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;cursor:pointer}
-form button,#answer button,.file{background:var(--panel);color:var(--panel-ink)}
+a{color:inherit}
+form button,#answer button,.primary{background:var(--panel);color:var(--panel-ink)}
 #answer{display:flex;gap:.5rem;margin-bottom:1rem}
 .file{display:inline-block}.file input{position:absolute;opacity:0;width:1px;min-width:0}
 button:focus-visible,input:focus-visible,.file:focus-within{outline:3px solid var(--accent);outline-offset:2px}

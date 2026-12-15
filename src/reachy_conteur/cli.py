@@ -21,7 +21,7 @@ def _load_book(cfg: dict):
 
     p = _book_path(cfg)
     if not p.exists():
-        sys.exit(f"❌ {p} introuvable. Lancez d'abord : reachy-conteur parse chemin/vers/livre.pdf")
+        sys.exit(f"❌ {p} introuvable. Lancez d'abord : reachy-conteur parse")
     return Book.from_json(p)
 
 
@@ -29,7 +29,18 @@ def _load_book(cfg: dict):
 def cmd_parse(args, cfg) -> None:
     from .parser import parse_pdf, summarize
 
-    book = parse_pdf(args.pdf)
+    if args.pdf:
+        book = parse_pdf(args.pdf)
+    else:
+        import tempfile
+
+        from .fetch import OFFICIAL_URL, download_book
+
+        print(f"⬇️  {OFFICIAL_URL}")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / Path(OFFICIAL_URL).name
+            path.write_bytes(download_book())
+            book = parse_pdf(path)
     out = Path(args.output) if args.output else _book_path(cfg)
     book.to_json(out)
     print(summarize(book))
@@ -201,7 +212,7 @@ def main(argv: list[str] | None = None) -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("parse", help="extraire la structure du PDF vers JSON")
-    p.add_argument("pdf")
+    p.add_argument("pdf", nargs="?", help="votre PDF (par défaut : téléchargé sur le site officiel de Bôken)")
     p.add_argument("-o", "--output")
     p.set_defaults(func=cmd_parse)
 

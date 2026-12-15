@@ -1,7 +1,7 @@
 """Application Reachy Mini (installable depuis le tableau de bord du robot / Hugging Face).
 
-La page de réglages (port 8042) permet de charger son propre PDF du livre, de suivre la partie
-et de taper une demande quand le micro a mal compris. Le livre ne quitte jamais la machine.
+La page de réglages (port 8042) permet de récupérer le livre (site officiel ou PDF), de suivre la
+partie et de taper une demande quand le micro a mal compris. Le livre ne quitte jamais la machine.
 """
 
 from __future__ import annotations
@@ -164,6 +164,16 @@ class ReachyConteur(ReachyMiniApp):
             except Exception as exc:
                 log.exception("Lecture du PDF")
                 raise HTTPException(422, f"Livre illisible : {exc}") from exc
+
+        @app.post("/api/book/official")
+        def official_book() -> dict:
+            from .fetch import download_book
+
+            try:
+                return {"chapters": self.load_book(download_book())}
+            except Exception as exc:
+                log.exception("Téléchargement du livre")
+                raise HTTPException(502, str(exc)) from exc
 
         @app.post("/api/say")
         def say(text: str = Body(embed=True, max_length=300)) -> dict:
