@@ -76,7 +76,7 @@ Au premier lancement, les voix et le modèle de reconnaissance vocale sont tél�
 
 ### Depuis un PC
 
-Python 3.10 ou plus récent.
+Python 3.11 ou plus récent.
 
 ```bash
 git clone https://github.com/JulienHeiduk/reachy-conteur.git

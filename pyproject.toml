@@ -8,7 +8,7 @@ version = "0.1.0"
 description = "Reachy Mini devient le conteur d'un livre d'aventure : il lit le PDF, joue les dialogues à plusieurs voix et réagit aux demandes des joueurs."
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [{ name = "Julien" }]
 keywords = ["reachy-mini-app", "reachy-mini", "robot", "storytelling", "tts", "jeu-de-plateau", "jdr"]
 dependencies = [
