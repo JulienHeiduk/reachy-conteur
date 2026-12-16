@@ -1,4 +1,10 @@
 const $ = (id) => document.getElementById(id);
+const EARS = { "écoute": "🟢 Je vous écoute", "entend": "🎙️ J'entends une voix…", "réfléchit": "💭 Je réfléchis à ce que vous avez dit…", "occupé": "🔇 Je n'écoute pas pour l'instant" };
+const OUTCOMES = {
+  "compris": (t) => `Entendu : « ${t} »`,
+  "ignoré": (t) => `Entendu : « ${t} ». J'ai cru que vous parliez entre vous. Commencez par « Reachy » pour me parler.`,
+  "inaudible": () => "J'ai entendu du son, mais aucun mot clair. Parlez plus près ou plus fort.",
+};
 let last = 0, changing = false;
 
 async function post(path, body) {
@@ -31,8 +37,12 @@ async function poll() {
     $("game").hidden = !s.book || changing;
     $("place").textContent = s.place || "Où commence l'aventure ?";
     const v = s.voices;
-    $("voices").hidden = !v.missing;
-    $("voices").textContent = `Voix prêtes : ${v.total - v.missing} sur ${v.total}. Reachy prépare les autres quand la table est calme.`;
+    $("voices").hidden = !v.total;
+    $("voices").textContent = `Voix prêtes : ${v.total - v.missing} sur ${v.total}.`
+      + (v.missing ? " Reachy prépare les autres quand la table est calme." : " Tout est prêt !");
+    $("ear").textContent = EARS[s.ear] || "";
+    $("heard").hidden = !s.heard;
+    $("heard").textContent = s.heard ? OUTCOMES[s.heard.outcome](s.heard.text) : "";
     $("answer").hidden = !s.question;
     for (const l of s.lines) { addLine(l); last = l.id; }
   } catch { $("phase").textContent = "Connexion à Reachy…"; }

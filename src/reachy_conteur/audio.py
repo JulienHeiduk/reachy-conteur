@@ -7,6 +7,7 @@ import tempfile
 import threading
 import time
 import wave
+from collections import deque
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -180,42 +181,60 @@ class Microphone:
         """Bloc mono float32 à 16 kHz (ou None)."""
         raise NotImplementedError
 
+    FRAME = 480  # 30 ms : mesure régulière, quelle que soit la taille des blocs livrés par le micro
+    PRE_ROLL = 17  # ~0,5 s gardées avant le début de la voix
+    min_rms = 0.004  # en dessous, jamais considéré comme une voix
+    keep_pending = False  # vrai : garder ce que le micro a capté depuis la dernière écoute
+
     def record_utterance(self, silence_s: float = 0.8, max_s: float = 10.0, start_timeout: float | None = None,
-                         min_rms: float = 0.012, should_stop=None) -> np.ndarray | None:
-        """Attend une prise de parole puis enregistre jusqu'au silence."""
+                         should_stop=None, on_voice=None) -> np.ndarray | None:
+        """Attend une prise de parole puis enregistre jusqu'au silence. Les durées sont comptées dans le
+        son lui-même, car le micro peut livrer d'un coup plusieurs secondes mises en attente.
+        `on_voice` est appelé dès qu'une voix est détectée."""
         self.start()
         try:
-            noise, frames, voiced, started = [], [], False, None
-            t0 = time.monotonic()
-            last_voice = t0
-            pre: list[np.ndarray] = []
+            if not hasattr(self, "_noise"):
+                self._noise: deque[float] = deque(maxlen=100)  # ~3 s, conservées d'une écoute à l'autre
+            frames: list[np.ndarray] = []
+            pre: deque[np.ndarray] = deque(maxlen=self.PRE_ROLL)
+            recent: deque[bool] = deque(maxlen=5)
+            rest = np.zeros(0, dtype=np.float32)
+            voiced, quiet = False, 0
+            t0 = last_data = time.monotonic()
             while True:
                 if should_stop is not None and should_stop():
                     return None
                 block = self.read()
                 now = time.monotonic()
-                if block is None:
-                    time.sleep(0.01)
-                else:
-                    rms = float(np.sqrt(np.mean(block ** 2))) if len(block) else 0.0
-                    if not voiced:
-                        noise.append(rms)
-                        noise = noise[-50:]
-                        floor = float(np.median(noise)) if noise else 0.0
-                        pre = (pre + [block])[-8:]  # ~0,5 s gardées avant le début
-                        if rms > max(min_rms, floor * 3.0) and len(noise) > 5:
-                            voiced, started, last_voice = True, now, now
-                            frames.extend(pre)
-                    else:
-                        frames.append(block)
-                        floor = float(np.median(noise)) if noise else 0.0
-                        if rms > max(min_rms * 0.7, floor * 2.0):
-                            last_voice = now
-                        if now - last_voice > silence_s or now - (started or now) > max_s:
-                            break
                 if not voiced and start_timeout is not None and now - t0 > start_timeout:
                     return None
-            return np.concatenate(frames).astype(np.float32) if frames else None
+                if block is None or len(block) == 0:
+                    if voiced and now - last_data > 2.0:  # micro coupé : on garde ce qu'on a
+                        return np.concatenate(frames).astype(np.float32)
+                    time.sleep(0.01)
+                    continue
+                last_data = now
+                rest = np.concatenate([rest, block])
+                while len(rest) >= self.FRAME:
+                    frame, rest = rest[:self.FRAME], rest[self.FRAME:]
+                    rms = float(np.sqrt(np.mean(frame ** 2)))
+                    # bruit de fond = les moments les plus calmes, pour qu'une voix ne le fasse pas monter
+                    floor = float(np.percentile(self._noise, 20)) if self._noise else 0.0
+                    if voiced:
+                        frames.append(frame)
+                        quiet = 0 if rms > max(self.min_rms * 0.7, floor * 1.8) else quiet + 1
+                        seconds = self.FRAME / self.rate
+                        if quiet * seconds > silence_s or len(frames) * seconds > max_s:
+                            return np.concatenate(frames).astype(np.float32)
+                        continue
+                    pre.append(frame)
+                    recent.append(len(self._noise) >= 10 and rms > max(self.min_rms, floor * 2.5))
+                    self._noise.append(rms)
+                    if sum(recent) >= 3:  # 3 trames sur 5 : un dé qui roule une fois ne suffit pas
+                        voiced = True
+                        frames.extend(pre)
+                        if on_voice is not None:
+                            on_voice()
         finally:
             self.stop()
 
@@ -264,6 +283,8 @@ class RobotMicrophone(Microphone):
         if not self._started:
             self.mini.media.start_recording()
             self._started = True
+            return
+        if self.keep_pending:
             return
         # Le micro reste ouvert : on jette ce qu'il a capté pendant que Reachy parlait.
         for _ in range(400):

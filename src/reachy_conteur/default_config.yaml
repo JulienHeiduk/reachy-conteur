@@ -34,9 +34,10 @@ audio:
 listen:
   react: keywords                # en mode auto : keywords (réagit dès qu'on annonce un lieu, un événement…) | wake_word (seulement après « Reachy »)
   mode: keyboard                 # keyboard (taper) | ptt (Entrée puis parler) | auto (écoute continue + mot d'éveil)
-  wake_words: [reachy, richie, ritchie, rishi, ritchy, conteur]
+  wake_words: [reachy, richie, ritchie, rishi, ritchy, richi, ritchi, richy, ritch, ricky, riquet, rique, ric, conteur]  # avec les orthographes que Whisper entend souvent
   stt_model: small               # faster-whisper : tiny | base | small | medium | large-v3-turbo
   stt_device: cpu                # cpu | cuda (nécessite les bibliothèques CUDA 12)
+  show_listening: true           # les antennes se dressent quand Reachy entend une voix
   silence_seconds: 0.8
   max_seconds: 10
 

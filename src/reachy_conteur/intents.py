@@ -105,6 +105,9 @@ class IntentParser:
             m = re.match(rf"^(?:(?:dis|eh|he|hey|ok|bon|alors)\s+)?{re.escape(w)}\b\s*", n)
             if m:
                 return n[m.end():], True
+        for w in self.wake_words:  # « qu'est-ce qu'on peut faire, Reachy ? »
+            if len(w) >= 5 and w != "conteur" and n.endswith(f" {w}"):
+                return n[:-len(w)].strip(), True
         return n, False
 
     def parse(self, text: str, state: GameState) -> Intent:

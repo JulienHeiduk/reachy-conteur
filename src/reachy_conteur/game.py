@@ -44,6 +44,7 @@ class Storyteller:
         self.parser = IntentParser(book, cfg.get("listen", {}).get("wake_words", []))
         self.listen_mode = cfg.get("listen", {}).get("mode", "keyboard")
         self.react_to_keywords = cfg.get("listen", {}).get("react", "keywords") == "keywords"
+        self.on_ignored = None  # rappel facultatif (texte) : phrase entendue mais laissée aux joueurs
         self.on_line = None  # rappel facultatif (rôle, texte), pour la page web
         self._skip = threading.Event()
         self._undo: GameState | None = None
@@ -450,6 +451,8 @@ class Storyteller:
                 it = it if it.name in {"yes", "no"} else None
             if it is None:
                 log.debug("Ignoré : %s", heard)
+                if self.on_ignored:
+                    self.on_ignored(heard)
                 return True  # les joueurs discutent entre eux
             keep = self.dispatch(it)
         if self.state.pending is not None:

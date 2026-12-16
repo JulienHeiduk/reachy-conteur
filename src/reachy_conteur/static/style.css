@@ -16,6 +16,8 @@ h1{margin:0;font-size:1.6rem}
 input{flex:1;min-width:12rem;font:inherit;padding:.6rem;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit}
 button,.file{font:inherit;padding:.6rem 1rem;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;cursor:pointer}
 a{color:inherit}
+#ear{margin:.2rem 0;font-weight:600}
+#heard{margin:.2rem 0 .8rem}
 #voices{font-size:.9em;opacity:.8}
 form button,#answer button,.primary{background:var(--panel);color:var(--panel-ink)}
 #answer{display:flex;gap:.5rem;margin-bottom:1rem}

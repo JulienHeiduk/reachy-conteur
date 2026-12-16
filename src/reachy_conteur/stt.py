@@ -69,6 +69,10 @@ class Transcriber:
         return time.monotonic() - t0
 
     def __call__(self, audio: np.ndarray) -> str:
+        # Une voix lointaine arrive très faible : on la remonte (sans excès, pour ne pas amplifier du bruit)
+        peak = float(np.percentile(np.abs(audio), 99.5)) if len(audio) else 0.0
+        if 0 < peak < 0.5:
+            audio = np.clip(audio * min(0.5 / peak, 30.0), -1, 1).astype(np.float32)
         seconds = len(audio) / 16000 + 1.0
         _window.frames = int(min(max(seconds, self.min_window), 30.0) * FRAMES_PER_S)
         try:

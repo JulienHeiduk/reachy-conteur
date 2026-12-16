@@ -55,24 +55,51 @@ def app_config(home: Path) -> dict:
 class AppListener:
     """Micro du robot + demandes tapées sur la page web."""
 
-    def __init__(self, mic, stt, lcfg: dict, stop_event: threading.Event) -> None:
+    def __init__(self, mic, stt, lcfg: dict, stop_event: threading.Event, body=None) -> None:
         self.mic, self.stt, self.lcfg, self.stop_event = mic, stt, lcfg, stop_event
         self.typed: queue.Queue[str] = queue.Queue()
         self.last_was_typed = False
         self.reset = threading.Event()  # nouvelle partie / nouveau livre
+        self.body = body if lcfg.get("show_listening", True) else None
+        self.ear = "occupé"  # occupé | écoute | entend | réfléchit (affiché sur la page)
+        self.heard: dict | None = None  # dernière phrase : {text, outcome}
+        self.spoke = True  # Reachy a parlé depuis la dernière écoute : le micro l'a capté, on jette
         self.idle = threading.Event()  # vrai seulement pendant que Reachy attend qu'on parle
 
     def _interrupted(self) -> bool:
         return self.stop_event.is_set() or self.reset.is_set() or not self.typed.empty()
 
+    def _antennas(self, up: bool) -> None:
+        if self.body is not None:
+            self.body.pose(self.body.base, (0.6, -0.6) if up else (0.0, 0.0), 0.25)
+
+    def _on_voice(self) -> None:
+        self.ear = "entend"
+        self.idle.clear()  # la préparation des voix attend : le calculateur est à l'écoute
+        self._antennas(True)
+
+    def ignored(self, text: str) -> None:
+        self.heard = {"text": text, "outcome": "ignoré"}
+
     def next(self) -> str | None:
+        try:
+            return self._next()
+        finally:
+            if self.ear != "écoute":
+                self._antennas(False)
+            self.ear = "occupé"
+
+    def _next(self) -> str | None:
         self.last_was_typed = False
         audio = None
         if not self._interrupted():
+            self.mic.keep_pending, self.spoke = not self.spoke, False
+            self.ear = "écoute"
             self.idle.set()
             try:
                 audio = self.mic.record_utterance(self.lcfg.get("silence_seconds", 0.8),
-                                                  self.lcfg.get("max_seconds", 10), should_stop=self._interrupted)
+                                                  self.lcfg.get("max_seconds", 10), should_stop=self._interrupted,
+                                                  on_voice=self._on_voice)
             finally:
                 self.idle.clear()
         try:
@@ -83,8 +110,10 @@ class AppListener:
             pass
         if audio is None or len(audio) < 16000 * 0.3:
             return None
+        self.ear = "réfléchit"
         t0 = time.monotonic()
         text = self.stt(audio)
+        self.heard = {"text": text, "outcome": "compris" if text else "inaudible"}
         print(f"🎙️  {len(audio) / 16000:.1f} s écoutées, comprises en {time.monotonic() - t0:.1f} s : « {text} »")
         return text or None
 
@@ -123,6 +152,8 @@ class ReachyConteur(ReachyMiniApp):
     # -- page web ---------------------------------------------------------------------
     def note(self, role: str, text: str) -> None:
         self.seq += 1
+        if self.listener:
+            self.listener.spoke = True
         self.history.append({"id": self.seq, "role": role, "text": text})
 
     def status(self, after: int = 0) -> dict:
@@ -134,6 +165,8 @@ class ReachyConteur(ReachyMiniApp):
             "place": ch.title if ch else None,
             "question": t.state.pending.question if t and t.state.pending else None,
             "voices": {"total": len(self.jobs), "missing": len(self._missing())},
+            "ear": self.listener.ear if self.listener else None,
+            "heard": self.listener.heard if self.listener else None,
             "lines": [x for x in list(self.history) if x["id"] > after],
         }
 
@@ -265,10 +298,12 @@ class ReachyConteur(ReachyMiniApp):
                 save = Path(cfg["book"]["save"])
                 state = GameState() if self.new_game.is_set() else GameState.load(save)
                 self.new_game.clear()
-                self.listener = AppListener(RobotMicrophone(reachy_mini), stt, cfg["listen"], stop_event)
+                self.listener = AppListener(RobotMicrophone(reachy_mini), stt, cfg["listen"], stop_event,
+                                            body)
                 self.teller = Storyteller(book, cfg, body, speaker, tts, listener=self.listener, state=state,
                                           mini=reachy_mini)
                 self.teller.on_line = self.note
+                self.teller.on_ignored = self.listener.ignored
                 threading.Thread(target=self._skip_on_stop, args=(stop_event, self.teller), daemon=True).start()
                 self.jobs = all_lines(book, cfg, tts, first=state.current)
                 over = _AnyEvent(stop_event, self.listener.reset)
